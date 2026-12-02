@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шахматы: от нуля до игры</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14171f">
+<style>
+:root{--bg:#14171f;--pn:#1d222d;--tx:#e8eaf0;--mu:#8d96aa;--ac:#3fb8a6;--lt:#c9d0e4;--dk:#6b7ba8;--bad:#e5645a}
+@media(prefers-color-scheme:light){:root{--bg:#eef0f5;--pn:#fff;--tx:#1a1e29;--mu:#5d6679;--ac:#12806f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;flex-wrap:wrap}
+header b{font:700 22px Georgia,serif}#lv{color:var(--mu);font-size:14px}
+nav{display:flex;gap:6px;padding:0 16px 8px;flex-wrap:wrap}
+button,select{font:inherit;background:var(--pn);color:var(--tx);border:1px solid var(--dk);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ac)}
+nav button.on,button.pri{background:var(--ac);color:#06201b;border-color:var(--ac);font-weight:600}
+main{padding:0 16px 40px;max-width:1000px;margin:auto}section{display:none}section.on{display:block}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}.col{flex:1;min-width:260px}
+.bd{display:grid;grid-template-columns:repeat(8,1fr);width:min(92vw,520px);aspect-ratio:1;border-radius:6px;overflow:hidden;user-select:none}
+.sq{display:flex;align-items:center;justify-content:center;font-size:min(9vw,48px);line-height:1;cursor:pointer;position:relative}
+.lt{background:var(--lt)}.dk{background:var(--dk)}
+.sq[data-c=w]{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000}.sq[data-c=b]{color:#161a24;text-shadow:0 0 1px #fff8}
+.lm{box-shadow:inset 0 0 0 100px #f4c43055}.sel{box-shadow:inset 0 0 0 100px #3fb8a688}.ck{box-shadow:inset 0 0 0 100px #e5645aaa}
+.tg::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:#14171f55}
+.card{background:var(--pn);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#st{font-weight:600;min-height:26px}#mv{color:var(--mu);font-size:14px;max-height:120px;overflow:auto}
+.bar{height:10px;background:var(--bg);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.ok{color:var(--ac)}.no{color:var(--bad)}h2{font:700 22px Georgia,serif;margin:.2em 0 .5em}
+.lst button{display:block;width:100%;text-align:left;margin-bottom:6px}.lst button.done::after{content:" ✔";color:var(--ac)}
+</style></head><body>
+<header><b>♞ Шахматы</b><span id="lv"></span></header>
+<nav><button data-v="play" class="on">Игра</button><button data-v="learn">Обучение</button><button data-v="tac">Тактики мастеров</button><button data-v="prof">Мой уровень</button></nav>
+<main>
+<section id="play" class="on"><div class="row"><div><div id="pb" class="bd"></div></div><div class="col">
+<div class="card"><div class="ctl">
+<select id="mode"><option value="std">Классика</option><option value="bullet">Пуля (1 мин)</option><option value="blitz">Блиц (5 мин)</option><option value="rapid">Рапид (10 мин)</option><option value="960">Шахматы 960</option></select>
+<select id="opp"><option value="1">Бот 1 · Новичок</option><option value="2">Бот 2 · Любитель</option><option value="3" selected>Бот 3 · Клубный</option><option value="4">Бот 4 · Сильный</option><option value="5">Бот 5 · Мастер</option><option value="2p">Два игрока</option></select>
+<select id="side"><option value="w">Белыми</option><option value="b">Чёрными</option><option value="r">Случайно</option></select></div>
+<div class="ctl"><button class="pri" id="ng">Новая партия</button><button id="un">Отменить ход</button><button id="hi">Подсказка</button></div>
+<div id="st"></div><div id="mv"></div></div>
+<p style="color:var(--mu);font-size:14px">В режиме 960 рокировка отключена. Пешка всегда превращается в ферзя.</p></div></div></section>
+
+<section id="learn"><div class="row"><div class="col lst" id="chl" style="max-width:260px"></div>
+<div class="col" style="flex:3"><div class="card" id="chT"></div><div class="ctl" id="chI"></div>
+<div class="row"><div id="lb" class="bd"></div><div class="col"><div id="lm" class="card" style="font-weight:600"></div></div></div></div></div></section>
+
+<section id="tac"><div class="row"><div class="col lst" id="tcl" style="max-width:260px"></div>
+<div class="col" style="flex:3"><div class="card" id="tcT">Выбери партию слева: сначала увидишь, как она шла, потом найдёшь решающий удар сам.</div>
+<div class="row"><div id="tb" class="bd"></div><div class="col"><div id="tm" class="card" style="font-weight:600"></div></div></div></div></div></section>
+
+<section id="prof"><div class="card" id="pf"></div></section>
+</main>
+<script>
+const FILES='abcdefgh',START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',$=s=>document.querySelector(s);
+const sq=n=>FILES[n&7]+(8-(n>>3)),idx=s=>(8-s[1])*8+FILES.indexOf(s[0]),col=p=>p=='.'?null:p<'a'?'w':'b',uci=m=>sq(m.f)+sq(m.t);
+const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟\uFE0E'};
+/* ===== движок ===== */
+function fromFen(f){const[p,t,c,e]=f.split(' '),b=[];for(const ch of p){if(ch=='/')continue;if(/\d/.test(ch))for(let i=0;i<+ch;i++)b.push('.');else b.push(ch)}return{b,t,c:c=='-'?'':c,ep:e&&e!='-'?idx(e):-1}}
+const at=(b,r,f)=>r<0||r>7||f<0||f>7?null:b[r*8+f];
+const KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],KG=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+function att(b,s,by){const r=s>>3,f=s&7,u=x=>by=='w'?x:x.toLowerCase(),pr=by=='w'?r+1:r-1;
+ if(at(b,pr,f-1)==u('P')||at(b,pr,f+1)==u('P'))return 1;
+ for(const[a,c]of KN)if(at(b,r+a,f+c)==u('N'))return 1;
+ for(const[a,c]of KG)if(at(b,r+a,f+c)==u('K'))return 1;
+ for(const[a,c]of KG){let y=r+a,x=f+c,p;while((p=at(b,y,x))=='.'){y+=a;x+=c}if(p&&(p==u('Q')||p==u(a&&c?'B':'R')))return 1}
+ return 0}
+const chk=S=>att(S.b,S.b.indexOf(S.t=='w'?'K':'k'),S.t=='w'?'b':'w');
+function gen(S){const{b,t:me,c,ep}=S,out=[],fw=me=='w'?-1:1;
+ for(let s=0;s<64;s++){const p=b[s];if(p=='.'||col(p)!=me)continue;const r=s>>3,f=s&7,T=p.toUpperCase(),add=(to,x)=>out.push({f:s,t:to,...x});
+  if(T=='P'){const r1=r+fw;if(at(b,r1,f)=='.'){add(r1*8+f);if(r==(me=='w'?6:1)&&b[(r1+fw)*8+f]=='.')add((r1+fw)*8+f,{dp:1})}
+   for(const d of[-1,1]){const q=at(b,r1,f+d);if(q==null)continue;const to=r1*8+f+d;if((q!='.'&&col(q)!=me)||to==ep)add(to,{ep:q=='.'})}}
+  else if(T=='N'||T=='K'){for(const[a,d]of T=='N'?KN:KG){const q=at(b,r+a,f+d);if(q!=null&&col(q)!=me)add((r+a)*8+f+d)}
+   if(T=='K'&&s==(me=='w'?60:4)){const o=me=='w'?56:0,e=me=='w'?'b':'w',R=me=='w'?'R':'r';
+    if(!att(b,s,e)){if(c.includes(me=='w'?'K':'k')&&b[o+5]=='.'&&b[o+6]=='.'&&b[o+7]==R&&!att(b,o+5,e))add(o+6,{cs:1});
+     if(c.includes(me=='w'?'Q':'q')&&b[o+3]=='.'&&b[o+2]=='.'&&b[o+1]=='.'&&b[o]==R&&!att(b,o+3,e))add(o+2,{cs:2})}}}
+  else for(const[a,d]of KG){if(T=='R'&&a&&d||T=='B'&&!(a&&d))continue;let y=r+a,x=f+d,q;while((q=at(b,y,x))!=null){if(q=='.')add(y*8+x);else{if(col(q)!=me)add(y*8+x);break}y+=a;x+=d}}}
+ return out}
+function make(S,m){const b=S.b.slice(),p=b[m.f];let c=S.c;b[m.t]=p;b[m.f]='.';
+ if(m.ep)b[m.t+(S.t=='w'?8:-8)]='.';if(m.cs==1){b[m.t-1]=b[m.t+1];b[m.t+1]='.'}if(m.cs==2){b[m.t+1]=b[m.t-2];b[m.t-2]='.'}
+ if((p=='P'&&m.t<8)||(p=='p'&&m.t>55))b[m.t]=p=='P'?'Q':'q';
+ for(const[s,r]of[[60,'KQ'],[4,'kq'],[63,'K'],[56,'Q'],[7,'k'],[0,'q']])if(m.f==s||m.t==s)for(const ch of r)c=c.replace(ch,'');
+ return{b,t:S.t=='w'?'b':'w',c,ep:m.dp?(m.f+m.t)/2:-1}}
+const legal=S=>gen(S).filter(m=>{const N=make(S,m);return!att(N.b,N.b.indexOf(S.t=='w'?'K':'k'),N.t)});
+const um=(S,u)=>legal(S).find(m=>uci(m)==u);
+function san(S,m){const p=S.b[m.f].toUpperCase(),cap=S.b[m.t]!='.'||m.ep;if(m.cs)return m.cs==1?'O-O':'O-O-O';
+ return(p=='P'?(cap?FILES[m.f&7]:''):p)+(cap?'x':'')+sq(m.t)+((p=='P'&&(m.t<8||m.t>55))?'=Q':'')}
+/* ===== бот ===== */
+const V={p:100,n:320,b:330,r:500,q:900,k:0};
+function ev(S){let s=0;for(let i=0;i<64;i++){const p=S.b[i];if(p=='.')continue;const l=p.toLowerCase(),r=i>>3,f=i&7;
+ let v=V[l]+(l=='p'?(p=='P'?6-r:r-1)*8:l=='k'?0:(6-Math.abs(3.5-r)-Math.abs(3.5-f))*4);s+=p<'a'?v:-v}return S.t=='w'?s:-s}
+function ns(S,d,a,b){const L=legal(S);if(!L.length)return chk(S)?-99999-d:0;if(!d)return ev(S);
+ L.sort((x,y)=>(S.b[y.t]!='.')-(S.b[x.t]!='.'));
+ for(const m of L){const v=-ns(make(S,m),d-1,-b,-a);if(v>=b)return b;if(v>a)a=v}return a}
+function pick(S,lv){const L=legal(S);if(lv==1){const C=L.filter(m=>S.b[m.t]!='.'),A=Math.random()<.5&&C.length?C:L;return A[Math.random()*A.length|0]}
+ L.sort(()=>Math.random()-.5);let best=-1e9,bm=L[0];
+ for(const m of L){const v=-ns(make(S,m),lv-2,-1e9,lv==2?1e9:-best)+(lv==2?Math.random()*120:0);if(v>best){best=v;bm=m}}return bm}
+function f960(){const a=Array(8).fill(null),pk=l=>l[Math.random()*l.length|0],fr=()=>a.map((x,i)=>x?null:i).filter(x=>x!==null);
+ a[pk([0,2,4,6])]='b';a[pk([1,3,5,7])]='b';a[pk(fr())]='q';a[pk(fr())]='n';a[pk(fr())]='n';const[x,k,y]=fr();a[x]='r';a[k]='k';a[y]='r';
+ const w=a.join('');return w+'/pppppppp/8/8/8/8/PPPPPPPP/'+w.toUpperCase()+' w - - 0 1'}
+/* ===== доска ===== */
+function Board(el){const c=[];for(let i=0;i<64;i++){const d=document.createElement('div');d.dataset.d=i;el.appendChild(d);c.push(d)}
+ const B={S:null,L:[],sel:-1,last:[],fl:0,can:()=>0,onMove(){}};
+ function draw(){const{S,sel,L,last,fl}=B,kc=chk(S)?S.b.indexOf(S.t=='w'?'K':'k'):-1;
+  c.forEach((d,i)=>{const s=fl?63-i:i,p=S.b[s];d.className='sq '+(((s>>3)+(s&7))&1?'dk':'lt')+(s==sel?' sel':'')+(last.includes(s)?' lm':'')+(s==kc?' ck':'')+(sel>=0&&L.some(m=>m.f==sel&&m.t==s)?' tg':'');
+   d.textContent=p=='.'?'':GL[p.toLowerCase()];d.dataset.c=p=='.'?'':col(p)})}
+ B.set=(S,last,fl)=>{B.S=S;B.L=legal(S);B.sel=-1;B.last=last||[];B.fl=fl?1:0;draw()};
+ el.onclick=e=>{const d=e.target.closest('.sq');if(!d||!B.S||!B.can(B.S))return;const s=B.fl?63-d.dataset.d:+d.dataset.d,m=B.L.find(m=>m.f==B.sel&&m.t==s);
+  if(m)return B.onMove(m);const p=B.S.b[s];B.sel=p!='.'&&col(p)==B.S.t&&B.L.some(m=>m.f==s)?s:-1;draw()};
+ return B}
+/* ===== прогресс ===== */
+let P={r:400,s:{},g:[0,0,0]};try{P={...P,...JSON.parse(localStorage.getItem('chessP')||'{}')}}catch(e){}
+const save=()=>{try{localStorage.setItem('chessP',JSON.stringify(P))}catch(e){}};
+const TITLES=[[500,'Новичок'],[800,'Начинающий'],[1100,'Любитель'],[1400,'Клубный игрок'],[1e9,'Сильный игрок']];
+const title=()=>TITLES.find(t=>P.r<t[0])[1];
+function pct(pre,tot){return tot?Math.round(100*Object.keys(P.s).filter(k=>k[0]==pre).length/tot):0}
+function stats(){const lt=CH.reduce((n,c)=>n+c.it.length,0),lp=pct('L',lt);$('#lv').textContent=title()+' · '+P.r+' · обучение '+lp+'%';
+ $('#pf').innerHTML='<h2>'+title()+' — рейтинг '+P.r+'</h2><p>Обучение: '+lp+'%</p><div class="bar"><i style="width:'+lp+'%"></i></div><p>Тактики мастеров: '+pct('T',TA.length)+'%</p><div class="bar"><i style="width:'+pct('T',TA.length)+'%"></i></div><p>Партии с ботами: победы '+P.g[0]+', ничьи '+P.g[1]+', поражения '+P.g[2]+'</p><p style="color:var(--mu)">Рейтинг растёт за победы над ботами, решённые задания и тактики. Всё хранится в браузере на этом устройстве.</p><button id="rs">Сбросить прогресс</button>';
+ $('#rs').onclick=()=>{if(confirm('Стереть весь прогресс?')){P={r:400,s:{},g:[0,0,0]};save();stats();buildLists()}}}
+/* ===== игра ===== */
+let G={};const pb=Board($('#pb'));pb.can=S=>!G.over&&!G.busy&&(G.me=='both'||G.me==S.t);pb.onMove=m=>apply(m);
+function newGame(){clearInterval(G.tm);const mode=$('#mode').value,opp=$('#opp').value;let me=$('#side').value;if(me=='r')me=Math.random()<.5?'w':'b';
+ const T={blitz:300,bullet:60,rapid:600}[mode];
+ G={S:fromFen(mode=='960'?f960():START),H:[],mv:[],opp,me:opp=='2p'?'both':me,over:0,lvl:+opp,last:[],clk:T?{w:T,b:T}:null,res:''};
+ if(T)G.tm=setInterval(()=>{if(G.over||G.busy&&0)return;if(--G.clk[G.S.t]<=0)end(G.S.t=='w'?'0-1':'1-0','время вышло');show()},1000);
+ show();if(G.opp!='2p'&&G.S.t!=G.me)bot()}
+function apply(m){const S=G.S,s=san(S,m),N=make(S,m),L=legal(N),ck=chk(N);G.H.push({S,last:G.last});G.S=N;G.last=[m.f,m.t];G.mv.push(s+(ck?(L.length?'+':'#'):''));
+ if(!L.length)end(ck?(S.t=='w'?'1-0':'0-1'):'½',ck?'мат':'пат');show();if(!G.over&&G.opp!='2p'&&N.t!=G.me)bot()}
+function end(r,why){G.over=1;G.res=r+' ('+why+')';clearInterval(G.tm);if(G.opp=='2p')return;
+ const w=r=='½'?.5:(r=='1-0')==(G.me=='w')?1:0,B=[300,550,800,1100,1400][G.lvl-1],E=1/(1+10**((B-P.r)/400));
+ P.r=Math.max(100,P.r+Math.round(32*(w-E)));P.g[w==1?0:w==.5?1:2]++;save();stats()}
+function bot(){G.busy=1;$('#st').textContent='Бот думает…';setTimeout(()=>{const m=pick(G.S,G.lvl);G.busy=0;if(!G.over)apply(m)},60)}
+function show(){pb.set(G.S,G.last,G.me=='b');const f=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+ $('#st').textContent=G.over?'Партия окончена: '+G.res:(G.S.t=='w'?'Ход белых':'Ход чёрных')+(chk(G.S)?' — шах!':'')+(G.clk?'  ⏱ бел '+f(G.clk.w)+' · чёр '+f(G.clk.b):'');
+ $('#mv').textContent=G.mv.map((s,i)=>(i%2?'':(i/2+1|0)+'. ')+s).join(' ')}
+$('#ng').onclick=newGame;
+$('#un').onclick=()=>{if(G.busy||!G.H.length)return;const n=G.opp=='2p'||G.H.length<2?1:(G.S.t==G.me?2:1);for(let i=0;i<n&&G.H.length;i++){const h=G.H.pop();G.S=h.S;G.last=h.last;G.mv.pop()}if(G.over){G.over=0;G.res=''}show()};
+$('#hi').onclick=()=>{if(G.over||G.busy)return;const m=pick(G.S,3);pb.set(G.S,[m.f,m.t],G.me=='b')};
+/* ===== задачи ===== */
+function puz(bd,msg,it,done){let S=fromFen(it.fen||START),i=0,w=0;for(const u of it.setup||[])S=make(S,um(S,u));
+ const fl=S.t=='b';bd.can=()=>!w&&i<it.sol.length;bd.set(S,[],fl);msg.textContent=it.q||'Найди сильнейший ход.';msg.className='card';
+ bd.onMove=m=>{if(uci(m)!=it.sol[i]){msg.innerHTML='<span class="no">Не то. Подумай ещё раз.</span>';bd.set(S,[],fl);return}
+  S=make(S,m);i++;bd.set(S,[m.f,m.t],fl);if(i>=it.sol.length){msg.innerHTML='<span class="ok">Верно! ✔</span> '+(it.ok||'');done();return}
+  w=1;setTimeout(()=>{w=0;const r=um(S,it.sol[i]);S=make(S,r);i++;bd.set(S,[r.f,r.t],fl);msg.textContent='Соперник ответил. Твой ход.'},400)}}
+const lb=Board($('#lb')),tb=Board($('#tb'));let ci=0;
+const CH=[
+{t:'1. Доска и расстановка',x:'<p>Доска — 64 клетки (8×8). Вертикали обозначают буквами a–h, горизонтали — цифрами 1–8, поэтому «e4» — это клетка на пересечении вертикали e и горизонтали 4. У каждого по 16 фигур: король, ферзь, две ладьи, два слона, два коня и 8 пешек. Ферзь стоит на клетке своего цвета, у белого — белая клетка d1.</p><p>Белые ходят первыми, потом ходы чередуются, пропускать ход нельзя. Цель партии — поставить мат королю соперника.</p>',it:[{fen:'q3k3/8/8/8/8/8/8/R3K3 w - - 0 1',sol:['a1a8'],q:'Ладья ходит по прямым. Побей ферзя на a8.'},{sol:['e2e4'],q:'Сделай первый ход партии: пешка e2 → e4.'}]},
+{t:'2. Как ходят фигуры',x:'<p>Ладья — по вертикалям и горизонталям, слон — по диагоналям (всегда остаётся на клетках своего цвета), ферзь — как ладья и слон вместе. Король ходит на одну клетку в любую сторону, но не на атакованную клетку. Конь ходит буквой «Г» и единственный перепрыгивает через фигуры.</p><p>Пешка ходит вперёд на одну клетку (с исходной позиции — на одну или две), а бьёт по диагонали вперёд.</p>',it:[{fen:'4k3/8/5n2/8/8/2B5/8/4K3 w - - 0 1',sol:['c3f6'],q:'Слон бьёт по диагонали. Забери коня.'},{fen:'4k3/8/8/8/4N3/8/5r2/4K3 w - - 0 1',sol:['e4f2'],q:'Конь ходит буквой «Г». Забери ладью.'}]},
+{t:'3. Шах, мат и пат',x:'<p>Шах — угроза королю. От шаха надо уйти: отойти королём, закрыться другой фигурой или побить атакующую. Если ни один из способов невозможен — это мат, партия окончена.</p><p>Пат — когда ходить некуда, но шаха нет: это ничья. Новички часто «запатовывают» соперника, когда уже выигрывают, — проверяй, оставляешь ли королю ход.</p>',it:[{fen:'6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1',sol:['a1a8'],q:'Король заперт своими пешками. Поставь мат ладьёй.'},{fen:'6k1/R7/6K1/8/8/8/8/8 w - - 0 1',sol:['a7a8'],q:'Король зажат на краю. Поставь мат одним ходом.'}]},
+{t:'4. Особые ходы',x:'<p>Рокировка: король сдвигается на две клетки к ладье, ладья встаёт рядом с королём. Нельзя, если король или ладья уже ходили, между ними есть фигуры или король проходит через атакованную клетку / стоит под шахом.</p><p>Взятие на проходе: если пешка противника прошла две клетки и встала рядом с твоей, можно побить её так, будто она прошла одну — но только сразу. Превращение: дошедшая до последней горизонтали пешка становится любой фигурой, обычно ферзём.</p>',it:[{fen:'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1',sol:['e1g1'],q:'Сделай короткую рокировку (король e1 → g1).'},{fen:'4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1',sol:['e5d6'],q:'Чёрная пешка только что прошла d7–d5. Побей её на проходе.'},{fen:'8/P6k/8/8/8/8/8/K7 w - - 0 1',sol:['a7a8'],q:'Продвинь пешку на a8 — она станет ферзём.'}]},
+{t:'5. Ценность фигур',x:'<p>Пешка = 1, конь = 3, слон = 3, ладья = 5, ферзь = 9. Король бесценен. Перед каждым взятием считай: что я отдаю и что получаю? Разменять ладью (5) на две лёгкие фигуры (6) — выгодно, ферзя на ладью — нет.</p><p>Перед ходом проверяй, не оставляешь ли фигуру без защиты, и нет ли у соперника «висящей» фигуры.</p>',it:[{fen:'4k3/8/8/8/3b4/8/8/3RK3 w - - 0 1',sol:['d1d4'],q:'Чёрный слон никем не защищён. Забери его.'}]},
+{t:'6. Принципы дебюта',x:'<p>Три правила первых ходов: 1) займи центр пешками (e4, d4); 2) выводи коней и слонов, пока не вышли все; 3) рокируйся в первые 10 ходов, чтобы спрятать короля. Не ходи одной фигурой много раз и не выводи ферзя слишком рано.</p><p>Если ты нарушаешь принципы, соперник наказывает: например, «детский мат» на f7 срабатывает, когда слабая клетка f7 никем не защищена.</p>',it:[{fen:'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',sol:['h5f7'],q:'Чёрные не защитили f7. Поставь мат ферзём.'}]},
+{t:'7. Простые тактики',x:'<p>Тактика — короткая комбинация, которая выигрывает материал или ставит мат. Вилка: одна фигура бьёт сразу две цели (конь любит вилки). Связка: фигура не может уйти, потому что за ней стоит более ценная. Двойной удар и вскрытый шах работают по тому же принципу.</p><p>Перед каждым ходом ищи шахи, взятия и угрозы — в этом порядке.</p>',it:[{fen:'2r1k3/8/8/8/4N3/8/8/4K3 w - - 0 1',sol:['e4d6'],q:'Сделай ход коня с шахом так, чтобы заодно напасть на ладью.'}]},
+{t:'8. Простой эндшпиль',x:'<p>В эндшпиле король — боевая фигура: веди его в центр. Проходная пешка (у неё нет пешек соперника впереди) — главный козырь. Базовые матовые схемы: ферзь с королём и две ладьи «лесенкой». Ферзём главное — не поставить пат.</p>',it:[{fen:'7k/8/6K1/8/8/8/8/Q7 w - - 0 1',sol:['a1a8'],q:'Король помогает ферзю. Найди мат в один ход.'}]},
+{t:'9. План и типичные ошибки',x:'<p>Перед каждым ходом задай три вопроса: 1) что угрожает мне после моего хода? 2) что хочет сделать соперник? 3) что я могу побить или чем пригрозить? Самые частые ошибки новичков: зевок фигуры, игра без плана, ход ради хода, жадность в дебюте.</p><p>Если не знаешь, что делать, улучшай худшую фигуру. Решай задачи каждый день по 10 минут — это быстрее всего поднимает уровень.</p>',it:[{fen:'4k3/8/8/8/q7/8/8/R3K3 w - - 0 1',sol:['a1a4'],q:'Ферзь соперника без защиты. Проверь все взятия и побей.'}]}];
+const TA=[
+{t:'Морфи — «Партия в опере», 1858',d:'Пол Морфи играл против герцога Брауншвейгского и графа Изуара прямо в ложе оперы. Партия показывает, к чему ведёт отставание в развитии. Финал: жертва ферзя и мат ладьёй.',setup:'e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7'.split(' '),sol:['b3b8','d7b8','d1d8'],q:'Ты за белых. Пожертвуй ферзя и поставь мат ладьёй (три хода).'},
+{t:'Лежаль — мат Лежаля, 1750',d:'Ловушка, которую приписывают Лежалю: белые жертвуют ферзя, а лёгкие фигуры ставят мат. Срабатывает, когда чёрные берут ферзя «на халяву».',setup:'e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 b1c3 g7g6'.split(' '),sol:['f3e5','g4d1','c4f7','e8e7','c3d5'],q:'Ты за белых. Возьми пешку e5 с жертвой ферзя — и поставь мат слоном и конём.'},
+{t:'Рети — Тартаковер, 1910',d:'Знаменитая миниатюра: чёрные сыграли защиту Каро-Канн слишком беспечно и получили мат на шестом ходу.',setup:'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 b8d7 d1e2 g8f6'.split(' '),sol:['e4d6'],q:'Ты за белых. Поставь мат конём.'}];
+function buildLists(){$('#chl').innerHTML='';CH.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.t;if(c.it.every((_,j)=>P.s['L'+i+'.'+j]))b.className='done';b.onclick=()=>openCh(i);$('#chl').appendChild(b)});
+ $('#tcl').innerHTML='';TA.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t.t;if(P.s['T'+i])b.className='done';b.onclick=()=>{$('#tcT').innerHTML='<h2>'+t.t+'</h2><p>'+t.d+'</p>';puz(tb,$('#tm'),{...t,ok:'Именно так играли мастера.'},()=>{if(!P.s['T'+i]){P.s['T'+i]=1;P.r+=10;save();stats();buildLists()}})};$('#tcl').appendChild(b)})}
+function openCh(i,j=0){ci=i;const c=CH[i];$('#chT').innerHTML='<h2>'+c.t+'</h2>'+c.x;$('#chI').innerHTML='';
+ c.it.forEach((it,k)=>{const b=document.createElement('button');b.textContent='Задание '+(k+1)+(P.s['L'+i+'.'+k]?' ✔':'');b.onclick=()=>openCh(i,k);if(k==j)b.className='pri';$('#chI').appendChild(b)});
+ puz(lb,$('#lm'),c.it[j],()=>{if(!P.s['L'+i+'.'+j]){P.s['L'+i+'.'+j]=1;P.r+=6;save();stats();buildLists()}})}
+/* ===== навигация ===== */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
+ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==b.dataset.v))});
+buildLists();stats();openCh(0);newGame();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
